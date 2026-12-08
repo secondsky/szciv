@@ -17,12 +17,23 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outcome == 'success' && steps.deployment.outputs.page_url || steps.second_try.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+      # The deploy step looks the uploaded site up by name, and now and then the list of a run's artifacts does not
+      # hold it yet a moment after the upload (seen on two of the first three deployments). The job tries twice.
       - id: deployment
+        name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Give the list of artifacts a moment
+        if: steps.deployment.outcome != 'success'
+        run: sleep 20
+      - id: second_try
+        name: Deploy to GitHub Pages (second try)
+        if: steps.deployment.outcome != 'success'
         uses: actions/deploy-pages@v4
