@@ -1,5 +1,7 @@
 # szciv — the published site
 
+Published at <https://secondsky.github.io/szciv/>.
+
 This repository holds only the built site of **szciv**, a private, unofficial project (not affiliated with Südzucker AG):
 the contents of the project's `web/` folder and the workflow that publishes them with GitHub Pages. Nothing else of the
 project is here — no pipeline, research notes or data candidates.
