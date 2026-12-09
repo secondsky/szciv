@@ -9,17 +9,28 @@ const GROUP_HOSTS = [
   "suedzuckergroup.com", "suedzucker.de", "suedzucker.at", "suedzucker.md", "suedzucker.hu", "suedzucker.pl", "suedzucker.ro", "suedzucker.sk",
   "agrana.com", "reports.agrana.com", "cropenergies.com", "beneo.com", "freiberger.pizza", "wiener-zucker.at", "tiensesuiker.com",
   "raffinerie-tirlemontoise.be", "saint-louis-sucre.fr", "sudzucker.cz",
+  // Group companies' own sites, used from round 6 on where a Group publication names the company as the Group's.
+  "richelieufoods.com", "coso.co.za", "portionpack.group", "austria-juice.com",
+  // Other domains of Group companies, each tied to its company by data/curated/candidates/brands.csv (Candico, Raffinerie
+  // Tirlemontoise, Saint Louis Sucre, AUSTRIA JUICE, Hellma, Van Oordt, Stateside Foods, Ryssen): the same list as the pipeline's.
+  "raffinerietirlemontoise.com", "saintlouis-sucre.com", "austriajuice.com", "candico.be", "portionsolutions.co.uk", "stateside-foods.co.uk", "oordt.com", "ryssen.com",
 ];
 
 export const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const isGroupHost = (h) => GROUP_HOSTS.some((g) => h === g || h.endsWith(`.${g}`));
 
+// Addresses that are the Group's although their host is not: AGRANA's site agrana.com serves its files (its annual reports,
+// its list of shareholdings) from Webflow's content delivery network under AGRANA's site id. Only a file under that id is
+// AGRANA's publication. The same list as the pipeline's (tests/test_provenance.py).
+const GROUP_URL_PREFIXES = ["https://cdn.prod.website-files.com/6916cf15b5ad52ecac5c9b7e/"];
+const isGroupUrl = (url) => GROUP_URL_PREFIXES.some((p) => String(url ?? "").trim().toLowerCase().startsWith(p)) || isGroupHost(hostOf(url));
+
 /** "group" when every address is the Group's own, "external" when none is, "mixed" otherwise; null for no address. */
 export function originOfUrls(urls) {
-  const hosts = (urls || []).map(hostOf).filter(Boolean);
-  if (!hosts.length) return null;
-  const own = hosts.filter(isGroupHost).length;
-  return own === hosts.length ? "group" : own === 0 ? "external" : "mixed";
+  const addresses = (urls || []).map((u) => String(u ?? "")).filter((u) => hostOf(u));
+  if (!addresses.length) return null;
+  const own = addresses.filter(isGroupUrl).length;
+  return own === addresses.length ? "group" : own === 0 ? "external" : "mixed";
 }
 
 const GROUP_NAMES = ["südzucker", "agrana", "cropenergies", "beneo", "freiberger"];

@@ -3,6 +3,7 @@ import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 import { pick, t } from "../i18n.js";
 import { decimal, esc } from "../format.js";
+import { scene as sceneInfo } from "./scene.js";
 
 // The address printed on shared images. Set it to the published site (e.g. "example.com/us-atlas"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
@@ -27,7 +28,13 @@ export const IMG_H = 900;
 export const CAPTION_H = 118;
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
-const CREDIT = () => t("Data: Südzucker Group (location directory, annual reports), Eurostat, ESA World Cover, NOAA, Natural Earth");
+// The credit and the caption name the data of the map the card shows: the Europe map sets the Group against public
+// statistics, the world map carries the Group's own publications on Natural Earth's outlines (app/scene.js).
+const STATISTICS = sceneInfo().statistics !== false;
+const CREDIT = () => (STATISTICS
+  ? t("Data: Südzucker Group (location directory, annual reports), Eurostat, ESA World Cover, NOAA, Natural Earth")
+  : t("Data: Südzucker Group (location directory, annual reports, press releases); Natural Earth"));
+const CAPTION = () => (STATISTICS ? t("The Group as a strategy map, built from public data") : t("The Group as a strategy map, built from the Group's own publications"));
 const TITLE = () => (document.getElementById("brand")?.textContent.trim() || "Südzucker Group").toUpperCase();
 
 async function copyText(text) {
@@ -122,7 +129,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
-  ctx.fillText(t("The Group as a strategy map, built from public data"), 114, cy + 28);
+  ctx.fillText(CAPTION(), 114, cy + 28);
 
   // Lens + legend ramp
   const mx = 640;

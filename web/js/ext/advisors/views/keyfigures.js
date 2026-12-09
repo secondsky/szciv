@@ -7,7 +7,7 @@ import { section, segmented, selectBox } from "../core/view.js";
 import { seriesChart } from "../core/series.js";
 import { safeUrl, segmentName } from "../../../ui/site.js";
 
-const GROUPS = [["result", "Result"], ["balance", "Balance sheet"], ["ratios", "Ratios"], ["cash", "Cash flow and investment"], ["share", "Share"], ["climate", "Emissions and energy"],
+const GROUPS = [["result", "Result"], ["balance", "Balance sheet"], ["ratios", "Ratios"], ["cash", "Cash flow and investment"], ["share", "The share"], ["climate", "Emissions and energy"],
   ["ghg", "Greenhouse gases"], ["energy", "Energy"], ["waste", "Waste"], ["water", "Water"], ["social", "Employees"]];
 
 /** A figure with its unit, in the language of the interface; large units are scaled exactly (1 Mt = 1,000,000 t). Money is

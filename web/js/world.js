@@ -8,6 +8,10 @@ import { pick } from "./i18n.js";
 export const WATER = -1;
 export const FOREIGN = -2;
 
+/** True of a scene drawn from outlines only (world.json canvas "outlines": the world scene): no relief, no land cover,
+ * and land outside the named countries is plain land, not the fog of war the Europe map draws around its countries. */
+export const isOutlineCanvas = (w) => w?.raw?.canvas === "outlines";
+
 // pct group → the cover id whose colour represents it (for blending mixed cells).
 const PCT_COVER = { forest: 3, crop: 7, pasture: 6, grass: 5, shrub: 4, wetland: 8, developed: 9 };
 
@@ -152,7 +156,7 @@ function terrainRGB(w, i) {
   }
   let c = landRGB(w, i);
   c = shade(c, (hash01(i, 7) - 0.5) * 0.08 + w.shadeK[i]);
-  if (owner[i] === FOREIGN) c = mix(shade(desaturate(c, 0.6), -0.3), [70, 82, 96], 0.25); // fog of war
+  if (owner[i] === FOREIGN && !isOutlineCanvas(w)) c = mix(shade(desaturate(c, 0.6), -0.3), [70, 82, 96], 0.25); // fog of war
   return c;
 }
 

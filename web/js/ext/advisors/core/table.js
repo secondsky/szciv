@@ -152,7 +152,7 @@ export function createTable(host, opts) {
   });
   // Keyboard: the body is focusable; arrows move the hot row, Enter opens it.
   body.tabIndex = 0;
-  body.setAttribute("aria-label", `${opts.caption || "Table"}: use the arrow keys to move between rows and Enter to open one`);
+  body.setAttribute("aria-label", t("{}: use the arrow keys to move between rows and Enter to open one", [opts.caption || t("Table")]));
   body.addEventListener("keydown", (e) => {
     if (!view.length) return;
     let i = view.findIndex((r) => String(keyOf(r)) === String(hot));

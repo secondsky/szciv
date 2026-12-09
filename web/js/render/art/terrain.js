@@ -47,7 +47,7 @@
 // else the constants of the shipped grid). Worlds without one (the dev gallery) fall back to hash-based choices.
 import { hash01 } from "../../hex.js";
 import { COVER } from "../../terrain.js";
-import { FOREIGN } from "../../world.js";
+import { FOREIGN, isOutlineCanvas } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
 import { cityIsDot, metroSpill, SUBURB_ART } from "./city.js";
 import { lodFor, atLeast } from "./lod.js";
@@ -61,6 +61,8 @@ export const terrainArtStats = spriteStats;
 
 const TAU = Math.PI * 2;
 const FOREIGN_ALPHA = 0.4;
+// Land outside the named countries is fogged on the Europe map; on a scene drawn from outlines only it is plain land.
+const fogged = (w, i) => w.raw.owner[i] === FOREIGN && !isOutlineCanvas(w);
 const C = parseHex;
 const WARM = [255, 241, 196], COOL = [38, 52, 86];
 
@@ -165,7 +167,7 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   const groups = new Map(); // family key → cells
   for (const i of cells) {
     if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
-    const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
+    const key = texFamily(w, i) + (fogged(w, i) ? "|f" : "");
     let list = groups.get(key);
     if (!list) groups.set(key, (list = []));
     list.push(i);
@@ -467,7 +469,7 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
   for (const i of cells) {
     if (!isFieldCell(w, i, Rpx)) continue;
     const reg = fieldRegion(w, i);
-    const key = reg.key + (w.raw.owner[i] === FOREIGN ? "|f" : "");
+    const key = reg.key + (fogged(w, i) ? "|f" : "");
     let gr = groups.get(key);
     if (!gr) groups.set(key, (gr = { reg, foreign: key.endsWith("|f"), cells: [] }));
     gr.cells.push(i);
@@ -654,7 +656,7 @@ function planCell(env, i) {
   const spill = metroSpill(w).get(i);
   const tiled = (city && !cityIsDot(city, env.Rpx)) || (spill && !cityIsDot(spill, env.Rpx) && !cityIsDot(spill.of, env.Rpx));
   const x = w.grid.cx(i), y = w.grid.cy(i);
-  const a = w.raw.owner[i] === FOREIGN ? FOREIGN_ALPHA : 1;
+  const a = fogged(w, i) ? FOREIGN_ALPHA : 1;
   const rel = w.relief[i], cv = w.cover[i];
   const elev = w.raw.elev[i];
   const h = (salt) => hash01(i, salt);

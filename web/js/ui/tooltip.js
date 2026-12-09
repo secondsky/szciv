@@ -1,5 +1,5 @@
 import { esc, int, compact } from "../format.js";
-import { FOREIGN } from "../world.js";
+import { FOREIGN, isOutlineCanvas } from "../world.js";
 import { formatLensValue } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { pick, t } from "../i18n.js";
@@ -17,6 +17,7 @@ const siteHead = (city) => `<b>${esc(pick(city, "name"))}</b>${city.ruin ? ` <sp
 // A land hex in words: [what it is (cover and relief, world.json's tables), its elevation]. The cell tooltip's first
 // line — and a row of the site panel, for readers who have no pointer to hover with.
 export function terrainOf(w, i) {
+  if (isOutlineCanvas(w)) return [t("Land"), ""]; // outlines only: no elevation model is sampled, so every land hex is the same
   const raw = w.raw;
   const cover = w.cover[i] > 0 ? nameOf(w.tables.cover, w.cover[i]) : null;
   const relief = w.relief[i] > 0 ? nameOf(w.tables.relief, w.relief[i]) : null;
@@ -32,18 +33,18 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
 
   const wt = w.water[i];
   if (wt) {
-    const depth = raw.elev[i] < 0 ? ` <span class="muted">· ${esc(t("{} m deep", [int(-raw.elev[i])]))}</span>` : "";
+    const depth = !isOutlineCanvas(w) && raw.elev[i] < 0 ? ` <span class="muted">· ${esc(t("{} m deep", [int(-raw.elev[i])]))}</span>` : "";
     lines.push(`<b>${esc(nameOf(w.tables.water, wt) || t("Water"))}</b>${depth}`);
   } else {
     const [terrain, elevation] = terrainOf(w, i);
-    lines.push(`<b>${esc(terrain)}</b> <span class="muted">· ${esc(elevation)}</span>`);
+    lines.push(`<b>${esc(terrain)}</b>${elevation ? ` <span class="muted">· ${esc(elevation)}</span>` : ""}`);
   }
   const o = raw.owner[i];
   if (o >= 0) {
     lines.push(`${county(raw, i)}${stateName(raw, o)}`);
     if (lens) lines.push(`${glyph(lens, 13)} <span translate="no">${esc(pick(lens, "name"))}</span>: <b>${esc(formatLensValue(lens, lens.values[i]))}</b>`);
   } else if (o === FOREIGN) {
-    lines.push(`<span class="muted">${esc(t("Outside the statistical map of Europe"))}</span>`);
+    lines.push(`<span class="muted">${esc(t(isOutlineCanvas(w) ? "Land outside the states of this map" : "Outside the statistical map of Europe"))}</span>`);
   }
   const res = showResources && w.resources?.byCell.get(i);
   if (res) {

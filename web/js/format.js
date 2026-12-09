@@ -37,6 +37,12 @@ export const eurBn = (v, digits = 1) => (v == null || Number.isNaN(v) ? null : `
 export const eurM = (v, digits = 0) => (v == null || !Number.isFinite(Number(v)) ? "–" : `${v < 0 ? "−" : ""}${locale() === "de-DE" ? `${num(Math.abs(v), digits)} Mio. €` : `€${num(Math.abs(v), digits)}m`}`);
 /** The unit of those millions for a label: "(€m)" in English, "(Mio. €)" in German. */
 export const eurMUnit = () => (locale() === "de-DE" ? "Mio. €" : "€m");
+/** A date of the data (YYYY-MM-DD, YYYY-MM or YYYY) in words of the interface language: 28 February 2026. */
+export const dateWords = (iso) => {
+  const [y, m, d] = String(iso ?? "").split("-").map(Number);
+  if (!y || !m) return String(iso ?? "");
+  return new Date(Date.UTC(y, m - 1, d || 1)).toLocaleDateString(locale(), { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" });
+};
 export const pct = (x, d = 1) => (x == null || !Number.isFinite(Number(x)) ? "–" : decimal((x * 100).toFixed(d)) + "%");
 
 export function yieldValue(y, v) {

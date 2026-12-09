@@ -53,6 +53,7 @@ function injectCss() {
 }
 
 export function install(app) {
+  if (app.scene?.isWorld) return; // the Boardroom reads the Europe scene (its beet lenses, its sites): not on the world map
   injectCss();
   let board = null, boardP = null; // board.json, loaded on the first opening
   let dock = null; // the right-hand dock while the Boardroom is open

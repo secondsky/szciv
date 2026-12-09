@@ -295,7 +295,7 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 #lens-area { container-type: inline-size; }
 /* A narrow dock (e.g. beside the open panel) shows icons only for the quick lenses. */
 @container (max-width: 560px) {
-  .lens-quick .lens-btn:not(.active) span, .res-toggle span { display: none; }
+  .lens-quick .lens-btn:not(.active) span:not(.emoji), .res-toggle span:not(.emoji) { display: none; }
 }
 .lens-dock { display: flex; align-items: center; gap: 4px; padding: 5px; max-width: 100%; min-width: 0; }
 .lens-quick { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -498,7 +498,7 @@ body.dock-open .orientation, body.panel-open .orientation { display: none; } /* 
      results open under it. */
   .search:focus-within { position: fixed; left: 8px; right: 8px; top: 4px; z-index: 3; padding: 4px; border-radius: 22px;
     background: linear-gradient(180deg, #24364a, #131e2a); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
-  #search-input { height: 36px; }
+  #search-input { height: 36px; padding: 0 8px 0 28px; } /* no key hint on a phone: the field may be as narrow as its icon */
   .search-kbd { display: none; }
   .tb-buttons { display: contents; } /* its buttons join the first row; the year, its first child, starts the second */
   .tb-buttons > * { order: 2; }
@@ -507,9 +507,16 @@ body.dock-open .orientation, body.panel-open .orientation { display: none; } /* 
   .brand { flex: 0 0 auto; }
 }
 @media (max-width: 400px) {
-  /* Seven buttons (with Explore) and the search share the first row of a 360 px phone: 32 px wide, still 40 px tall. */
-  #topbar { column-gap: 3px; }
+  /* Eight buttons (language, the other map, Boardroom, Advisors, Explore, share, help, Almanac) and the search share the first
+     row of a 360 px phone: 32 px wide, still 40 px tall; the search keeps its icon. With 3 px gaps the row was one pixel too long. */
+  #topbar { column-gap: 2px; }
   #topbar .btn, #btn-lang { min-width: 32px; padding: 4px 3px; }
+  .search { min-width: 32px; flex-basis: 32px; }
+  #search-input { padding: 0 5px 0 26px; }
+}
+@media (max-width: 349px) {
+  /* A 320 px phone: the same row with 28 px wide buttons. */
+  #topbar .btn, #btn-lang { min-width: 28px; }
 }
 @media (max-width: 700px) {
   #topbar::before { content: ""; order: 9; flex: 0 0 100%; height: 0; } /* the row break */

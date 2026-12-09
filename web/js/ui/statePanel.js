@@ -1,5 +1,6 @@
 import { css } from "../color.js";
-import { esc, locale, eurBn, pct } from "../format.js";
+import { isOutlineCanvas } from "../world.js";
+import { dateWords, esc, locale, eurBn, pct } from "../format.js";
 import { showPanel, hidePanel, tintDivisionColours } from "./infoPanel.js";
 import { cityName, divisionChip, divisionName, kindIcon } from "./site.js";
 import { pick, getLang, t } from "../i18n.js";
@@ -29,6 +30,13 @@ export function openStatePanel(idx, ctx) {
   // The Group's staff in the country as this fiscal year's report states it (its by-area table names Germany); the
   // latest figure under an earlier year would be that of another year.
   const staffHere = ctx.staffArea && abbr === "DE" ? ctx.staffArea.germany ?? null : null;
+  // A map drawn from outlines only (the world scene) carries the Group's data alone: its country panel lists what the
+  // Group has there and says nothing about the land's statistics.
+  const outlines = isOutlineCanvas(w);
+  // The Group's companies in the country as its latest list of shareholdings names them (entities.json, a shared file).
+  const shareholdings = window.__app?.data?.entities;
+  // The companies of the latest list of shareholdings: the file holds a row per company and list date (entities.json).
+  const companies = Array.isArray(shareholdings?.entities) ? shareholdings.entities.filter((e) => e.country === abbr && e.as_of === shareholdings.as_of).length : null;
   const cityRows = cities.length
     ? `<div class="city-list">${cities
         .map((c) => `<button class="city-row" data-city="${esc(c.id)}" title="${esc(pick(c, "full"))}">
@@ -61,7 +69,16 @@ export function openStatePanel(idx, ctx) {
       : "",
     sections: [
             // The count is the year's (ctx.cities); the directory's total covers every year, closed sites included.
-      { title: "The Group here", origin: "group", html: row("Sites", cities.length ? num(cities.length) : null, st.locations != null ? t("{} places in the directory, all years", [st.locations]) : "") + (divisions.length ? `<div class="chips">${divisions.map((d) => divisionChip(d)).join("")}</div>` : "") },
+      { title: "The Group here", origin: "group", html:
+          // On the world map the count beside the sites is of every record the map draws in all years — the directory's plants
+          // and offices and the closed plants — and the rows beneath it are the parts of that count.
+          row("Sites", cities.length ? num(cities.length) : null, (outlines ? st.records : st.locations) != null
+            ? (outlines ? (st.records === 1 ? t("1 record in all") : t("{} records in all", [st.records])) : t("{} places in the directory, all years", [st.locations])) : "")
+          + (outlines ? row("Plants", st.plants != null ? num(st.plants) : null, st.closed ? t("in the location directory") : "")
+            + row("Offices", st.offices != null ? num(st.offices) : null) + row("Closed plants", st.closed ? num(st.closed) : null) : "")
+          + (outlines ? row(t("Earliest site in the Group since"), st.joined ?? null, t("as the Group publishes it")) : "")
+          + (outlines && companies != null ? row("Companies", num(companies), shareholdings.as_of ? t("list of shareholdings, {}", [dateWords(shareholdings.as_of)]) : "") : "")
+          + (divisions.length ? `<div class="chips">${divisions.map((d) => divisionChip(d)).join("")}</div>` : "") },
       { title: "Sites", origin: "group", html: cityRows },
       beet.area_ha != null || beet.production_t != null
         ? { title: `${t("Sugar beet in the country")}${beetYear ? ` (${esc(String(beetYear))})` : ""}`, origin: "external", html:
@@ -75,7 +92,9 @@ export function openStatePanel(idx, ctx) {
       st.gdp != null ? { title: "Economy", origin: "external", html: row("Gross domestic product", eurBn(st.gdp), `${st.gdp_year ?? ""}`) + row("GDP per person", st.population ? `€${num(st.gdp / st.population)}` : null) } : null,
       landRows ? { title: "Land cover", origin: "external", html: landRows } : null,
     ],
-    foot: esc(t("Sources: Südzucker Group location directory (sites); Eurostat — crop production (APRO_CPSH1), population (DEMO_R_D2JAN), GDP (NAMA_10R_2GDP); land cover: ESA World Cover 2021. Countries without Eurostat data (the United Kingdom, Moldova) show Group sites only.")),
+    foot: esc(outlines
+      ? t("Sources: Südzucker Group location directory (sites, joining years); the Group's lists of shareholdings (companies). This map carries no public statistics: where the Group publishes no figure, the field stays empty.")
+      : t("Sources: Südzucker Group location directory (sites); Eurostat — crop production (APRO_CPSH1), population (DEMO_R_D2JAN), GDP (NAMA_10R_2GDP); land cover: ESA World Cover 2021. Countries without Eurostat data (the United Kingdom, Moldova) show Group sites only.")),
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

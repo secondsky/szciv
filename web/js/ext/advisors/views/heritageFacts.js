@@ -1,5 +1,5 @@
-// The Heritage advisor's facts: the 315 short, sourced statements of the research as a list to filter by category, by search and by
-// the fiscal year the map shows. A fact names its sites as buttons that frame them on the map.
+// The Heritage advisor's facts: the short, sourced statements of the research (web/data/<scene>/facts.json) as a list to
+// filter by category, by search and by the fiscal year the map shows. A fact names its sites as buttons that frame them on the map.
 import { esc } from "../core/util.js";
 import { chips, section } from "../core/view.js";
 import { allFacts, categoryName, factHtml, loadFacts } from "../core/facts.js";

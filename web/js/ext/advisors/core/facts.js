@@ -14,7 +14,11 @@ export const loadFacts = (app) => app.loadData("facts");
 export const allFacts = (app) => app.data.facts?.facts || [];
 
 export const factsOfYear = (app, start) => allFacts(app).filter((f) => f.fy === start);
-export const factsOfSite = (app, id) => allFacts(app).filter((f) => f.site_ids?.includes(id));
+// A site's plants are the same on every scene while its id is not (pipeline/build/facts.py): a fact also names their keys,
+// which is how a site's chronicle finds it on either map. And facts.json is written per scene: each scene's file names a
+// fact's sites there (`site_ids`), and on a scene without public statistics it holds the facts whose sources are the Group's alone.
+const sceneFacts = (app) => allFacts(app);
+export const factsOfSite = (app, id, city) => sceneFacts(app).filter((f) => f.site_ids?.includes(id) || (city?.plants || []).some((p) => f.plants?.includes(p.key)));
 
 export const categoryName = (app, id) => bi(app.data.facts?.categories?.find((c) => c.id === id) || {}, "name") || id;
 

@@ -1083,6 +1083,7 @@ export const ALIASES = {
   'l-bachelors': 'l-degrees',
   'l-homeowner': 'l-homeownership',
   'l-foreign_born': 'l-foreign-born',
+  'l-growth': 'g-prosperity', // rising bars (beet area change had no drawing and fell back to its emoji)
   'r-coal': 'r-coal_mine',
   'r-coal-mine': 'r-coal_mine',
   'r-coal-plant': 'r-coal_plant',
@@ -1128,6 +1129,10 @@ export const ALIASES = {
   'd-agrana_fruit': 'k-fruit',
   'd-austria_juice': 'k-juice',
   'd-group': 'k-hq',
+  // lens groups whose header looked up `g-<id>` without a drawing under that name (a bare dot was shown)
+  'g-group': 'k-hq',
+  'g-sugar': 'k-sugar_beet',
+  'g-sourcing': 'k-agriculture',
   'd-commercial_hub': 'd-commercial-hub',
   'd-industrial_zone': 'd-industrial-zone',
   'd-theater_square': 'd-theater-square',

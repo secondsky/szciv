@@ -599,3 +599,18 @@ body.adv-tip-on #tooltip { display: none !important; }
 .int-mark { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #2a1d05; background: #e0a0c0; font-weight: 700; }
 .int-load { cursor: pointer; }
 .int-msg { font-size: 11px; color: var(--ink-dim); }
+
+/* The Group outside Europe (views/abroad.js): the way to the other map, events with their place, and a site's figures */
+.adv-callout .btn { margin-left: 8px; }
+.adv-evt { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); gap: 8px; padding: 5px 7px; border-radius: 4px; background: rgba(0,0,0,.2); border: 1px solid rgba(201,164,92,.16); }
+.adv-evt .tx .adv-mini { margin: 2px 4px 0 0; }
+.adv-evt .tx > span { margin-top: 2px; }
+.adv-facts { list-style: none; margin: 4px 0 0; padding: 0; }
+.adv-facts > li { padding: 4px 8px; border-radius: 5px; border: 1px solid rgba(255,255,255,.05); margin-bottom: 4px; font-size: 12.5px; line-height: 1.4; }
+.adv-facts summary { cursor: pointer; }
+.adv-facts summary .ic { display: inline-block; margin-right: 4px; vertical-align: -2px; }
+.adv-facts summary .muted { font-size: 11.5px; margin-left: 6px; }
+.adv-fact-body { padding: 6px 0 2px 22px; }
+.adv-fact { margin: 6px 0; font-size: 12px; line-height: 1.45; }
+.adv-fact .k { color: var(--gold); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.adv-fact q { color: var(--ink-dim); quotes: "“" "”"; }

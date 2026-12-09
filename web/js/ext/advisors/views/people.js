@@ -82,7 +82,8 @@ export function mount(ctx) {
     onClick: (r) => sites.focus(r),
   })));
   sBody.appendChild(lensRow(ctx, [["density", "Population density lens"], ["median_age", "Median age lens"], ["old_share", "People 65+ lens"], ["division_reach", "Division reach lens"]]));
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["sz_annual_reports", "sz_locations", "eurostat"], [
+  // The population lenses are the Europe map's: its statistical source is named where they exist.
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, app.scene.statistics ? ["sz_annual_reports", "sz_locations", "eurostat"] : ["sz_annual_reports", "sz_locations"], [
     "Staff by area follows the latest report's categories (Germany, other EU countries, outside the EU); earlier reports grouped countries differently.",
   ]));
   return {};

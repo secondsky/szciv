@@ -52,9 +52,12 @@ export async function mount(ctx) {
     linkTo(null);
     root.replaceChildren();
     const body = section(root, { title: t("{} datasets", [idx.datasets.length]), note: bi(idx, "vintage") });
+    // An origin is offered where a dataset of this map has it: a scene that carries the Group's data alone has no dataset of mixed or of public sources.
+    const present = new Set(idx.datasets.map((d) => d.origin));
     segmented(body, { // whose data first: the Group's own, or a third party's
       label: t("Whose data"), value: state.origin, onChange: (v) => { state.origin = v; drawList(); },
-      options: [{ value: "all", label: t("All") }, { value: "group", label: t("Südzucker data") }, { value: "mixed", label: t("Mixed sources") }, { value: "external", label: t("Public data, not Südzucker's") }],
+      options: [{ value: "all", label: t("All") }, ...[["group", "Südzucker data"], ["mixed", "Mixed sources"], ["external", "Public data, not Südzucker's"]]
+        .filter(([o]) => present.has(o)).map(([o, label]) => ({ value: o, label: t(label) }))],
     });
     segmented(body, {
       label: t("Topic"), value: state.group, onChange: (v) => { state.group = v; drawList(); },

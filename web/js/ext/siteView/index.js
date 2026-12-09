@@ -11,6 +11,7 @@ import { esc } from "../../format.js";
 import { divisionColor, kindIcon, plantState, cityName } from "../../ui/site.js";
 import { render, goToSection, ENV_HEADING, factsSection } from "./screen.js";
 import { loadDataset } from "../advisors/core/libdata.js";
+import { isOutlineCanvas } from "../../world.js";
 import { photosHtml } from "../advisors/core/facts.js";
 import { emissionsHtml, wireEmissions } from "./emissions.js";
 import { getLang, pick, t } from "../../i18n.js";
@@ -116,8 +117,11 @@ export async function install(app) {
       onPeer: openPeer,
       onPlantHover: (k) => { sv.hovered = k ?? -1; app.requestDraw(); },
     });
+    // A map drawn from outlines only (the world scene) has neither the EU emissions trading of its sites nor the photos
+    // of the Library: both are public data, and its screen has no section for them (screen.js).
+    const outlines = isOutlineCanvas(app.w);
     wireEmissions(sv.dock, app, city);
-    if (app.data.emissions == null) {
+    if (!outlines && app.data.emissions == null) {
       // The emissions file is loaded once; a view that opened before it arrived gets its section then.
       app.loadData("emissions").then(() => {
         const sec = app.mode === MODE && sv.city === city && sv.dock?.querySelector("#cv-env");
@@ -133,7 +137,7 @@ export async function install(app) {
         if (box) box.innerHTML = factsSection(city, app);
       }).catch(() => {});
     }
-    loadDataset("photos").then((ds) => {
+    if (!outlines) loadDataset("photos").then((ds) => {
       const box = app.mode === MODE && sv.city === city && sv.dock?.querySelector("#cv-photos");
       if (box) box.innerHTML = photosHtml(ds, city.id);
     }).catch(() => {});

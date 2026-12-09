@@ -17,6 +17,7 @@ const wonderSize = (rank, Rpx) => clamp(Rpx * 1.3, rank <= 1 ? 15 : 13, 88);
 const rivalSize = (Rpx) => clamp(Rpx * 0.9, 9, 26);
 
 export async function install(app) {
+  if (app.scene?.statistics === false) return; // wonders.json and rivals.json exist for a scene with statistics only
   const w = app.w;
   const grid = w.grid;
   const data = { wonders: [], rivals: [] };

@@ -39,14 +39,14 @@ export function initSearch(opts) {
   });
 
   // The order of kinds when two results score the same: places, then what changes the map, then where numbers are.
-  const KIND_RANK = { city: 0, state: 0, topic: 1, lens: 2, advisor: 3, role: 3, dataset: 4, pedia: 5, rival: 6, event: 7, year: 1 };
+  const KIND_RANK = { city: 0, state: 0, abroad: 1, topic: 1, lens: 2, advisor: 3, role: 3, dataset: 4, pedia: 5, rival: 6, event: 7, year: 1 };
   const rank = (e) => KIND_RANK[e.kind] ?? 8;
   function register(kind, items) {
     for (let k = entries.length - 1; k >= 0; k--) if (entries[k].kind === kind) entries.splice(k, 1);
     for (const it of items || []) {
       if (!it || !it.label || typeof it.run !== "function") continue;
       entries.push({ kind, item: it, name: it.label, n: norm(it.label), full: norm(`${it.keys || ""} ${it.sub || ""}`), pop: 0,
-        sub: it.sub || "", label: it.label, icon: it.icon, badge: it.badge || "" });
+        sub: it.sub || "", label: it.label, icon: it.icon, iconHtml: it.iconHtml || "", badge: it.badge || "" });
     }
   }
 
@@ -95,7 +95,7 @@ export function initSearch(opts) {
     }
     box.innerHTML = results
       .map((e, i) => `<div class="sr-item ${i === sel ? "sel" : ""}" role="option" id="sr-${i}" aria-selected="${i === sel}" data-i="${i}">
-        <span class="sr-ic">${e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : e.kind === "city" ? icon("pop", "🏙️", { size: 16 }) : icon(e.icon || "search", "•", { size: 16 })}</span>
+        <span class="sr-ic">${e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : e.kind === "city" ? icon("pop", "🏙️", { size: 16 }) : e.iconHtml || icon(e.icon || "search", "•", { size: 16 })}</span>
         <span class="sr-main"><b>${esc(e.label)}</b><span class="sr-sub">${esc(e.sub)}</span></span>
         <span class="sr-pop">${e.item ? e.badge : e.pop ? popShort(e.pop) : ""}</span></div>`)
       .join("");

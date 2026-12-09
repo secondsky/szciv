@@ -22,13 +22,18 @@ import { initShare } from "./app/share.js";
 import { initHelp, initOrientation } from "./app/help.js";
 import { initTimeTravel } from "./ui/timeTravel.js";
 import { initI18n, langUrl, getLang, t, pick } from "./i18n.js";
+import { SCENE, GLOBE, say as sceneSay, scene as sceneInfo } from "./app/scene.js";
+import { esc } from "./format.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
-// The hex map shown ("scene": europe, world): every data file lives in web/data/<scene>/ except the shared ones.
-// The scene is a URL parameter because switching it reloads the whole data set; the link to a view keeps it.
-export const SCENE = new URLSearchParams(location.search).get("scene") || "europe";
+// The hex map shown ("scene": europe, world; app/scene.js): every data file lives in web/data/<scene>/ except the shared
+// ones. The scene is a URL parameter because switching it reloads the whole data set; the link to a view keeps it.
 const SHARED_DATA = new Set(["sources", "i18n"]);
+// Map layers of public data exist for a scene with statistics only (the world scene has none: the Group's data only).
+const STATISTICS_DATA = new Set(["wonders", "rivals", "resources"]);
+const statisticsScene = () => sceneInfo().statistics !== false;
+const wantsData = (name) => statisticsScene() || !STATISTICS_DATA.has(name);
 const PRELOADED = new Set(["meta", "history"]); // small files every view needs: fetched with the world, not lazily
 
 async function loadJSON(name, optional = false) {
@@ -45,7 +50,7 @@ async function loadJSON(name, optional = false) {
 
 // Optional data files (docs/DATA_CONTRACTS.md). Small map-layer files are fetched right after the first frame; the
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
-const EAGER_DATA = ["wonders", "rivals", "offmap", "brands", "entities"];
+const EAGER_DATA = ["wonders", "rivals", "offmap", "brands", "entities"].filter(wantsData);
 const DATA_NAME = /^[a-z0-9_-]+$/;
 
 // render/snapshot.js draws a whole view into any canvas; optional, with a local fallback.
@@ -71,9 +76,16 @@ async function main() {
   document.title = t(document.title);
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = t(description.content);
+  if (sceneInfo().description) { // not the Europe map: the page's description and the social cards name this map (app/scene.js)
+    const put = (sel, attr, text) => document.querySelector(sel)?.setAttribute(attr, text);
+    put('meta[name="description"]', "content", sceneSay("description"));
+    put('meta[property="og:description"]', "content", sceneSay("card"));
+    put('meta[name="twitter:description"]', "content", sceneSay("card_short"));
+    for (const sel of ['meta[property="og:image:alt"]', 'meta[name="twitter:image:alt"]']) put(sel, "content", sceneSay("image_alt"));
+  }
   const [world, cities, nation, lenses, sources, resources, statesData, meta, history] = await Promise.all([
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
-    loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
+    loadJSON("lenses", true), loadJSON("sources", true), wantsData("resources") ? loadJSON("resources", true) : null, loadJSON("states", true),
     loadJSON("meta", true), loadJSON("history", true),
   ]);
   const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
@@ -606,7 +618,7 @@ async function main() {
   const stateName = (idx) => pick(states?.[idx] || w.raw.states[idx] || {}, "name") || "State";
 
   function describeCanvas() {
-    const parts = [t("Hex map of Europe with the Südzucker Group's sites"),
+    const parts = [t("Hex map of {} with the Südzucker Group's sites", [sceneSay("of")]),
       state.lens ? t("coloured by the {} lens", [pick(state.lens, "name")]) : t("showing terrain")];
     if (state.selectedCity) parts.push(t("{} selected", [cityName(state.selectedCity)]));
     else if (state.selectedState != null) parts.push(t("{} selected", [stateName(state.selectedState)]));
@@ -655,6 +667,7 @@ async function main() {
   // A site that does not exist in the selected fiscal year (not yet in the Group, and no closed plant to show as a
   // ruin) is not on the map, so it is not selectable: search, the country lists, links and the Site View all ask here.
   const inYear = (city) => state.cities.includes(city);
+  const cityOfRef = (ref) => cities.find((c) => c.id === ref) || cities.find((c) => (c.plants || []).some((p) => p.key === ref)) || null;
   function selectCity(city, { fly = true } = {}) {
     if (!city) return clearSelection();
     if (!inYear(city)) {
@@ -716,6 +729,26 @@ async function main() {
 
   installSheetSwipe(() => clearSelection());
 
+  // --- the other map ---------------------------------------------------------------------------------------------------
+  // The address of the other scene: the same language and the same fiscal year, and the lens, the country or the site
+  // where the other map has them. A site travels by the key of one of its plants (see cityOfRef). The other page drops
+  // what it does not know — a lens beyond its map, a site beyond its map — as it does for any link.
+  function otherSceneUrl({ city = state.selectedCity, hash = null } = {}) {
+    if (hash == null) { url.flush(); hash = location.hash; } // the address follows the view a tick later: the other map gets the view of this moment
+    const target = new URL(location.href);
+    target.searchParams.set("scene", sceneInfo().other);
+    target.hash = "";
+    const h = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+    for (const k of [...h.keys()]) if (!["fy", "lens", "state", "city", "view"].includes(k)) h.delete(k);
+    const c = city || (h.get("city") ? cityOfRef(h.get("city")) : null);
+    if (c) {
+      const key = (c.plants || []).map((p) => p.key).find(Boolean);
+      if (key) h.set("city", key);
+    }
+    const kept = h.toString();
+    return target.href + (kept ? "#" + kept : "");
+  }
+
   // --- URL state -------------------------------------------------------------------------------------------------
   // #state= accepts a FIPS code ("48", "6"), a postal code ("TX", "tx") or a name ("Texas"). Links keep the form
   // they were opened with; the app itself writes FIPS.
@@ -749,7 +782,10 @@ async function main() {
       const lens = p.lens ? lensById.get(p.lens) || null : null;
       if (lens !== state.lens || state.band) setLens(lens, { announceChange: !initial });
       if (lens) dock.remember(lens.id);
-      const city = p.city ? cities.find((c) => c.id === p.city) : null;
+      // A link names a site by its id, or by the key of one of its plants: each scene clusters the Group's sites on its
+      // own hexes, so a site's id differs between the Europe map and the world map while its plants do not (the scene
+      // switch and the lists of plants beyond a map link by key).
+      const city = p.city ? cityOfRef(p.city) : null;
       // Unknown ids are refused — and leave the link, which is rewritten in place: a link that selects nothing must
       // not stay in the address bar to be copied or revisited. (A site the fiscal year does not have is refused by
       // selectCity and by the year change itself, the same way.)
@@ -967,6 +1003,16 @@ async function main() {
   if (langBtn) {
     if (other === "de") langBtn.setAttribute("lang", "de");
     langBtn.innerHTML = `<span class="lang-lbl">${getLang() === "de" ? "EN" : "DE"}</span>`;
+  }
+  // The other map: the Europe map ↔ the world map (pipeline/scenes.py). A button, as the language switch is: the page
+  // reloads with another data set. The globe and the folded map say where it goes.
+  const otherBtn = ui.addTopButton({
+    id: "btn-scene", icon: sceneInfo().other === "world" ? "globe" : "terrain", label: sceneSay("other_label"),
+    title: sceneSay("other_title"),
+    onClick: () => { location.href = otherSceneUrl(); },
+  });
+  if (otherBtn && sceneInfo().other === "world") {
+    otherBtn.innerHTML = `${GLOBE}<span class="lbl">${esc(sceneSay("other_label"))}</span>`;
   }
   document.getElementById("btn-help").onclick = () => help.toggle();
   document.getElementById("btn-pedia").onclick = () => pedia.open();
@@ -1474,14 +1520,20 @@ async function main() {
   const timeTravel = historyData
         ? initTimeTravel({ history: historyData, getYear: () => state.year, onChange: (y) => applyYear(y), lang: () => document.documentElement.lang || "en", visible: () => visibleArea() })
     : null;
-  // Three lines for a first visit (app/help.js): what this is, how to travel, where the numbers are.
+  // Three lines for a first visit (app/help.js): what this is, how to travel, where the numbers are. A site's records are
+  // its plants — and, on the world map, the Group's sales and representative offices, which the lines count apart.
+  const OFFICE_KINDS = new Set(["office", "sales"]);
+  const records = cities.flatMap((c) => c.plants || []);
   const orientation = initOrientation({
-    sites: cities.length, plants: cities.reduce((n, c) => n + (c.plants || []).length, 0), years: historyData?.years.length || 0,
+    sites: cities.length, plants: records.filter((p) => !OFFICE_KINDS.has(p.kind)).length, offices: records.filter((p) => OFFICE_KINDS.has(p.kind)).length,
+    years: historyData?.years.length || 0,
   });
 
   // --- extension API ---------------------------------------------------------------------------------------------
   // The `app` object handed to ext/*/install(app) and exposed as window.__app. See the README of this API in
   // app/api.js and the summary below; names here are a stable contract with the extensions in ext/.
+  // A scene without public statistics (the world map) ships the Group's datasets only: pipeline/build/library.py writes
+  // the files its Library lists, so any other dataset loads as nothing there.
   const dataLoads = new Map(); // name → Promise<data | null>
   function loadData(name) {
     if (!DATA_NAME.test(String(name))) return Promise.reject(new Error(`loadData: bad name "${name}"`));
@@ -1555,7 +1607,7 @@ async function main() {
     },
     // selection, lenses, camera
     selectCity(city, { fly = true } = {}) {
-      if (typeof city === "string") city = cityById.get(city) || null;
+      if (typeof city === "string") city = cityOfRef(city);
       return city ? selectCity(city, { fly }) : clearSelection();
     },
     selectState(ref, { fly = true } = {}) {
@@ -1575,6 +1627,9 @@ async function main() {
     home() { const h = homeView(); cam.flyTo(h.x, h.y, h.s, 750); userMoved = false; requestDraw(); },
     visibleArea: () => visibleArea(),
     isMobile,
+    // The scene shown and the other map (app/scene.js): its texts in the interface language, and the other map's address
+    // for the view of the moment (extensions link to it from lists, the Almanac and the Explore hub).
+    scene: Object.freeze({ id: SCENE, isWorld: SCENE === "world", statistics: sceneInfo().statistics !== false, say: sceneSay, otherUrl: otherSceneUrl }),
     // hit testing (screen css px)
     cellAt,
     hitResource,

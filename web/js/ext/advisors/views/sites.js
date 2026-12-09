@@ -19,6 +19,9 @@ export async function mount(ctx) {
   const plantsOf = (r) => (r.o.plants || []).filter((p) => plantState(p, app.year) !== "absent");
   const divsOf = (r) => [...new Set(plantsOf(r).map((p) => p.division).filter(Boolean))];
   const kindsOf = (r) => [...new Set(plantsOf(r).map((p) => kindName(p.kind)))].join(" · ");
+  // A site's records are its plants — and, on the world map, the Group's sales and representative offices (pipeline/build/sites.py).
+  const withOffices = app.scene.statistics === false;
+  const countText = (n) => (withOffices ? (n === 1 ? t("1 plant or office") : t("{} plants and offices", [n])) : (n === 1 ? t("1 plant") : t("{} plants", [n])));
 
   // --- the year in figures --------------------------------------------------------------------------------------------
   el.appendChild(live(ctx, (host) => {
@@ -26,8 +29,8 @@ export async function mount(ctx) {
     const nCountries = new Set(rows.map((r) => r.o.states?.[0]).filter(Boolean)).size;
     const divisions = new Set(rows.flatMap(divsOf));
     host.innerHTML = `<div class="adv-tiles">
-    <div class="adv-tile" style="--tc:#c9a45c"><span class="k">Sites on the map</span><b>${int(rows.length)}</b><span class="s">${esc(t("production, research and seats in {}", [year(ctx)?.fy || "—"]))}</span></div>
-    <div class="adv-tile" style="--tc:#d9823b"><span class="k">Plants</span><b>${int(rows.reduce((a, r) => a + r.v.plants, 0))}</b><span class="s">on this map</span></div>
+    <div class="adv-tile" style="--tc:#c9a45c"><span class="k">Sites on the map</span><b>${int(rows.length)}</b><span class="s">${esc((app.scene.statistics ? t("production, research and seats in {}", [year(ctx)?.fy || "—"]) : t("production, research, seats and offices in {}", [year(ctx)?.fy || "—"])))}</span></div>
+    <div class="adv-tile" style="--tc:#d9823b"><span class="k">${esc(withOffices ? "Plants and offices" : "Plants")}</span><b>${int(rows.reduce((a, r) => a + r.v.plants, 0))}</b><span class="s">on this map</span></div>
     <div class="adv-tile" style="--tc:#4fa3e0"><span class="k">Countries</span><b>${int(nCountries)}</b><span class="s">with Group sites</span></div>
     <div class="adv-tile" style="--tc:#2fb3b0"><span class="k">Divisions</span><b>${int(divisions.size)}</b><span class="s">companies</span></div>
   </div>`;
@@ -69,8 +72,8 @@ export async function mount(ctx) {
       return { key: k, label: c?.name || rs[0].v.country_name || k, sub: k, value: rs.length, text: `${rs.length}`, plants: rs.reduce((a, r) => a + r.v.plants, 0) };
     }).sort((a, b) => b.plants - a.plants || b.value - a.value);
     barList(host, {
-      rows: cRows.map((r) => ({ key: r.key, label: r.label, sub: `${r.sub} · ${r.plants === 1 ? t("1 plant") : t("{} plants", [r.plants])}`, value: r.plants, text: `${r.plants}` })),
-      ariaLabel: "Plants by country",
+      rows: cRows.map((r) => ({ key: r.key, label: r.label, sub: `${r.sub} · ${countText(r.plants)}`, value: r.plants, text: `${r.plants}` })),
+      ariaLabel: withOffices ? t("Plants and offices by country") : t("Plants by country"),
       onHover: (r) => link.hover(r ? rowsHighlight(sites, byCountry.get(r.key), { dim: true }) : null),
       onClick: (r) => countries.byKey.get(r.key) && countries.focus(countries.byKey.get(r.key)),
     });
@@ -94,7 +97,7 @@ export async function mount(ctx) {
       { key: "kinds", label: "Makes", align: "l", width: "minmax(0,1.5fr)", value: kindsOf, text: kindsOf },
       { key: "division", label: "Division", align: "l", width: "minmax(0,1.2fr)", value: (r) => divsOf(r).map(divisionName).join(", "), html: (r) => divsOf(r).map((d) => `<span class="dot" style="background:${esc(divisionColor(d))}"></span>${esc(divisionName(d))}`).join("<br>") },
       { key: "country", label: "Country", align: "l", width: "52px", value: (r) => r.v.country, text: (r) => r.v.country },
-      { key: "plants", label: "Plants", value: (r) => r.v.plants, text: (r) => String(r.v.plants) },
+      { key: "plants", label: withOffices ? "Plants and offices" : "Plants", value: (r) => r.v.plants, text: (r) => String(r.v.plants) },
       { key: "size", label: "Size", value: (r) => r.v.size, text: (r) => String(r.v.size ?? "–") },
     ],
     sort: { key: "size", dir: "desc" },
@@ -107,11 +110,15 @@ export async function mount(ctx) {
     onChange: (v) => { kind = v; table.setRows(inSeg()); },
   });
   ctx.on("year", () => table.setRows(inSeg()));
-  // --- outside the map: the Group's plants beyond this scene, listed by country ------------------------------------
+  // --- outside the map: the Group's plants beyond this scene, listed by country, with the way to the other map ----------
+  // (offmap.json of the Europe scene; the world map has none beyond it).
   let off = null;
   try { off = await app.loadData("offmap"); } catch { off = null; }
   if (Array.isArray(off) && off.length) {
     const oBody = section(el, { origin: "group", title: "Outside the Europe map", note: "Plants of the Group beyond this scene, by country: they are not drawn, but their facts are the same curated ones." });
+    oBody.insertAdjacentHTML("beforeend", `<p class="adv-other-map"><button type="button" class="btn" data-other-map>${esc(t("Open the world map"))}</button></p>`);
+    // The other map's address is computed when the button is used: it then holds the year and the selection of that moment.
+    oBody.querySelector("[data-other-map]").onclick = () => { location.href = app.scene.otherUrl(); };
     oBody.appendChild(live(ctx, (host) => {
       const list = off.filter((p) => plantState(p, app.year) !== "absent");
       const byCountry = new Map();

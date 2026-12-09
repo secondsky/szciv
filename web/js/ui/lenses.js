@@ -28,6 +28,7 @@ export function formatLensValue(lens, v) {
     case "signed_pct": return (v >= 0 ? "+" : "−") + fixed(Math.abs(v), Math.abs(v) < 10 ? 1 : 0) + "%";
     case "pct": return fixed(v * 100, v < 0.1 ? 1 : 0) + "%";
     case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + lens.unit : "");
+    case "year": return String(Math.round(v)); // a calendar year: never "2K", never a unit
     case "minutes": return fixed(v, 0) + " " + t("min");
     case "years": return fixed(v, 1) + " " + t("yrs");
     case "float": return (v < 10 ? fixed(v, 1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
@@ -42,7 +43,7 @@ export function formatLensValue(lens, v) {
 export function formatLensTick(lens, t, k = -1) {
   lens = { ...lens, name: pick(lens, "name"), unit: pick(lens, "unit") };
   const raw = lensValueAt(lens, t);
-  const v = lens.format === "int" && Number.isFinite(raw) ? Math.round(raw) : raw; // a count never reads "4.5"
+  const v = (lens.format === "int" || lens.format === "year") && Number.isFinite(raw) ? Math.round(raw) : raw; // a count never reads "4.5"
   const short = (lens.format === "int" || lens.format === "float") && lens.unit && lens.unit.length > 4
     && !(lens.format === "int" && lens.unit.startsWith("people")) ? { ...lens, unit: null } : lens;
   let s = formatLensValue(short, v);

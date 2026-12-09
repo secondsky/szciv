@@ -49,7 +49,9 @@ export function factBits(p, { withNumbers = true } = {}) {
   if (f.founded != null) out.push(t("founded {}", [f.founded]));
   if (p.predecessor) out.push(t("a predecessor company's works"));
   else if (p.since != null) out.push(t("in the Group since {}", [p.since]));
-  else if (!p.former) out.push(t("year of joining the Group not published"));
+  else if (!p.former) out.push(t(p.group_only === false && window.__app?.scene?.statistics === false
+    ? "joining year not shown on this map: the research on this plant also names sources that are not the Group's"
+    : "year of joining the Group not published"));
   if (p.closed_unknown) out.push(t("closed, year not published"));
   else if (f.closed != null) out.push(p.until != null && p.since != null && p.until < p.since ? t("closed {}, before it joined", [f.closed]) : t("closed {}", [f.closed]));
   // The record's own closure sentence (a relocation, a suspension) says more than the year; the notes keep the research.

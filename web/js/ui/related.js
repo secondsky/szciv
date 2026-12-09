@@ -66,10 +66,11 @@ export function memberInfo(kind, id) {
     return a ? { label: (isDe() && a.name_de) || a.name, origin: a.origin, icon: "g-people", color: a.color } : null;
   }
   if (kind === "role") {
-    const r = (app?.board?.roles?.length ? app.board.roles : files.board?.roles || []).find((x) => x.id === id);
+    if (!app?.board) return null; // a view of the Europe map: not offered where it is not installed
+    const r = (app.board.roles?.length ? app.board.roles : files.board?.roles || []).find((x) => x.id === id);
     return r ? { label: bi(r, "name"), origin: "mixed", icon: "g-people" } : null;
   }
-  if (kind === "pedia") return { label: t(id), origin: null, icon: "pedia" };
+  if (kind === "pedia") return app?.pedia?.pages?.().includes(id) ? { label: t(id), origin: null, icon: "pedia" } : null; // a page of this scene's Almanac
   if (kind === "topic") {
     const tp = topicById(id);
     return tp ? { label: bi(tp, "name"), origin: null, icon: "search" } : null;
@@ -133,7 +134,8 @@ export function openRelated(kind, id) {
 export function installRelated(theApp) {
   app = theApp;
   const load = (name) => app.loadData(name).then((d) => { files[name] = d; fillSlots(); return d; }, () => null);
-  const ready = Promise.all(["topics", "library", "board"].map(load));
+  // The Boardroom's file is read where the Boardroom is installed (a view of the Europe map).
+  const ready = Promise.all((app.scene?.statistics === false ? ["topics", "library"] : ["topics", "library", "board"]).map(load));
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-rel]");
     if (!b || !b.dataset.relId) return;

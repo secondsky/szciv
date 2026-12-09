@@ -17,6 +17,8 @@ import { icon, glyph } from "../../ui/icon.js";
 import { bi, isDe, pick, t } from "../../i18n.js";
 import { originBadge } from "../../ui/provenance.js";
 import { boardFile, chip, installRelated, libraryIndex, membersOf, openRelated, topics } from "../../ui/related.js";
+import { GLOBE } from "../../app/scene.js";
+import { kindIcon } from "../../ui/site.js";
 
 const AREAS = [
   { id: "themes", name: "Themes", icon: "map" },
@@ -26,7 +28,6 @@ const AREAS = [
   { id: "history", name: "History", icon: "book" },
   { id: "board", name: "Boardroom", icon: "g-people" },
 ];
-const AREA_IDS = new Set(AREAS.map((a) => a.id));
 const ORIGINS = [["all", "All data"], ["group", "Südzucker data"], ["external", "Public data"]];
 // The kinds of a theme's members, as the theme card lists them.
 const MEMBER_HEAD = { lens: "On the map", advisor: "Advisors", role: "Boardroom", dataset: "Library", pedia: "Almanac" };
@@ -45,7 +46,21 @@ function injectCss() {
 export function install(app) {
   injectCss();
   const relatedReady = installRelated(app);
+  // The Boardroom is a view of the Europe map (ext/boardroom installs it there only): its area exists where the app has it.
+  const areas = AREAS.filter((a) => a.id !== "board" || app.board);
+  const areaIds = new Set(areas.map((a) => a.id));
+  // "Public data" is offered where the map has any: a scene that carries the Group's data alone has none (the land's
+  // outlines are its one public source, and the Almanac names them).
+  const origins = ORIGINS.filter(([id]) => id !== "external" || app.scene?.statistics !== false);
   const st = { area: "themes", focus: null, origin: "all", q: "" };
+  // The other map, with the fiscal year of this one (app.year — the address bar follows the view a tick later) and a
+  // country (its code) or a site (by the key of one of its plants) chosen.
+  const toOtherMap = (key, value) => {
+    const h = new URLSearchParams();
+    if (app.year != null) h.set("fy", String(app.year));
+    h.set(key, value);
+    return app.scene.otherUrl({ city: null, hash: "#" + h.toString() });
+  };
   let restoreFocus = null;
 
   const modal = document.createElement("div");
@@ -55,10 +70,10 @@ export function install(app) {
   modal.innerHTML = `<div class="modal-card panel explore-card" role="dialog" aria-modal="true" aria-labelledby="ex-title">
       <button class="close icon-btn" data-close aria-label="${esc(t("Close Explore"))}">✕</button>
       <nav class="ex-nav" aria-label="${esc(t("Explore areas"))}"><div class="hd" id="ex-title">${esc(t("Explore"))}</div>
-        ${AREAS.map((a) => `<button type="button" data-area="${a.id}">${icon(a.icon, "•", { size: 15 })}<span>${esc(t(a.name))}</span></button>`).join("")}</nav>
+        ${areas.map((a) => `<button type="button" data-area="${a.id}">${icon(a.icon, "•", { size: 15 })}<span>${esc(t(a.name))}</span></button>`).join("")}</nav>
       <div class="ex-main">
         <div class="ex-tools">
-          <div class="ex-origin" role="radiogroup" aria-label="${esc(t("Whose data"))}">${ORIGINS.map(([id, label]) => `<button type="button" role="radio" data-origin="${id}" aria-checked="false">${id === "all" ? "" : originBadge(id, { size: 13 })}<span>${esc(t(label))}</span></button>`).join("")}</div>
+          <div class="ex-origin" role="radiogroup" aria-label="${esc(t("Whose data"))}">${origins.map(([id, label]) => `<button type="button" role="radio" data-origin="${id}" aria-checked="false">${id === "all" ? "" : originBadge(id, { size: 13 })}<span>${esc(t(label))}</span></button>`).join("")}</div>
           <input type="search" class="ex-filter" placeholder="${esc(t("Filter this list"))}" aria-label="${esc(t("Filter this list"))}" autocomplete="off" spellcheck="false">
         </div>
         <div class="ex-body" tabindex="-1"></div>
@@ -91,6 +106,7 @@ export function install(app) {
         return chips.length ? `<div class="ex-tg"><span class="ex-tg-h">${esc(t(MEMBER_HEAD[kind]))}</span><div class="rel-chips">${chips.join("")}</div></div>` : "";
       }).join("");
       if (!okText(bi(tp, "name"), bi(tp, "question"), groups.replace(/<[^>]+>/g, " "))) return "";
+      if (!groups && !app.scene?.statistics) return ""; // everything the theme links to is public data of the Europe map
       return `<article class="ex-theme${st.focus === tp.id ? " focus" : ""}" id="ex-theme-${esc(tp.id)}">
         <h3>${esc(bi(tp, "name"))}</h3><p class="ex-q">${esc(bi(tp, "question"))}</p>${groups}</article>`;
     }).join("");
@@ -130,10 +146,25 @@ export function install(app) {
         `<button type="button" class="ex-site" data-go="city" data-id="${esc(c.id)}">${esc(pick(c, "name"))}</button>`).join("");
       return `<section class="ex-block"><div class="ex-list">${country}</div><div class="ex-sites">${siteRows}</div></section>`;
     }).join("");
-    const intro = `<p class="ex-intro">${esc(t("The countries where the Group has sites in the fiscal year the map shows ({}), each with its sites. A country's panel sets the Group's sites against its public statistics.", [app.year != null ? fyLabel(app.year) : t("latest")]))}</p>`;
-    const rivals = okText(t("Rivals")) ? block(t("Other producers"), row({ kind: "toggle", id: "rivals", label: t("Rivals"), sub: t("Factories of other sugar producers in Europe, on the map"), origin: "external", glyphHtml: icon("k-sugar_factory", "•", { size: 16 }) })
+    const yearText = app.year != null ? fyLabel(app.year) : t("latest");
+    // A country's panel sets the Group's sites against public statistics on the Europe map and lists the Group's own
+    // data alone on the world map, where no rival factories are drawn either: the switch is not offered there.
+    const intro = `<p class="ex-intro">${esc(app.scene?.statistics
+      ? t("The countries where the Group has sites in the fiscal year the map shows ({}), each with its sites. A country's panel sets the Group's sites against its public statistics.", [yearText])
+      : t("The countries where the Group has sites in the fiscal year the map shows ({}), each with its sites. A country's panel lists what the Group has there; this map carries no public statistics.", [yearText]))}</p>`;
+    // The Group's plants beyond this map (offmap.json): listed here, drawn on the other map. A country's row opens it there.
+    const off = app.data.offmap;
+    const byAbroad = new Map();
+    for (const p of Array.isArray(off) ? off : []) {
+      if (!byAbroad.has(p.country_code)) byAbroad.set(p.country_code, { code: p.country_code, name: pick(p, "country"), n: 0 });
+      byAbroad.get(p.country_code).n += 1;
+    }
+    const abroad = byAbroad.size ? block(t("Outside the Europe map"), [...byAbroad.values()].sort((a, b) => b.n - a.n)
+      .map((c) => row({ kind: "abroad", id: c.code, label: c.name, sub: `${c.n === 1 ? t("1 plant") : t("{} plants", [c.n])} · ${t("World map")}`, origin: "group", glyphHtml: GLOBE })).join(""),
+      t("Listed here because they lie beyond this map; the world map shows them where they are.")) : "";
+    const rivals = app.data.rivals?.items?.length && okText(t("Rivals")) ? block(t("Other producers"), row({ kind: "toggle", id: "rivals", label: t("Rivals"), sub: t("Factories of other sugar producers in Europe, on the map"), origin: "external", glyphHtml: icon("k-sugar_factory", "•", { size: 16 }) })
       + row({ kind: "pedia", id: "Rivals", label: t("Rivals in the Almanac"), sub: t("Every company and factory, with sources"), glyphHtml: icon("pedia", "•", { size: 16 }) })) : "";
-    return intro + (blocks || empty()) + rivals;
+    return intro + (blocks || empty()) + abroad + rivals;
   }
 
   function numbersHtml() {
@@ -144,15 +175,20 @@ export function install(app) {
     const sets = lib ? (lib.groups || []).map((g) => block(`${t("Library")} · ${bi(g, "name")}`, lib.datasets.filter((d) => d.group === g.id && okOrigin(d.origin) && okText(bi(d, "title"), bi(d, "description")))
       .map((d) => row({ kind: "dataset", id: d.id, label: bi(d, "title"), sub: firstSentence(bi(d, "description")), origin: d.origin,
         extra: `<span class="ex-year">${esc(t("{} rows", [Number(d.rows || 0).toLocaleString(isDe() ? "de-DE" : "en-US")]))}</span>`, glyphHtml: icon("pedia", "•", { size: 16 }) })).join(""))).join("") : "";
-    const pages = ["Yields", "Sugar market", "Group companies", "Sources"].filter((p) => okText(t(p))).map((p) => row({ kind: "pedia", id: p, label: t(p), sub: t("Almanac page"), glyphHtml: icon("pedia", "•", { size: 16 }) })).join("");
+    const pages = (app.scene?.statistics ? ["Yields", "Sugar market", "Group companies", "Sources"] : ["The world map", "Group companies", "Sources"]).filter((p) => okText(t(p))).map((p) => row({ kind: "pedia", id: p, label: t(p), sub: t("Almanac page"), glyphHtml: icon("pedia", "•", { size: 16 }) })).join("");
     return (block(t("Advisors"), advs, t("Each advisor reads one part of the figures and colours the map to match.")) + sets + block(t("Almanac"), pages)) || empty();
   }
+
+  // A dated event opens the Heritage advisor where the scene has it (it reads the Europe map's wonders) and the
+  // timeline elsewhere; the events themselves are the Group's own and are on both maps.
+  const hasHeritage = (app.advisors?.list || []).some((a) => a.id === "heritage");
+  const openEvent = () => (hasHeritage ? app.advisors.open("heritage") : app.timeTravel?.open?.());
 
   function historyHtml() {
     const h = app.data.history || {};
     const tools = [
       okText(t("Timeline")) && row({ kind: "timeline", id: "open", label: t("Timeline"), sub: t("Travel through the fiscal years {}: sites, figures and the year's events", [h.years ? `${h.years[0]}–${h.years.at(-1)}` : ""]), origin: "group", glyphHtml: icon("book", "⏳", { size: 16 }) }),
-      okText(t("Heritage")) && row({ kind: "advisor", id: "heritage", label: t("Heritage"), sub: t("Eras, dated events and the works that carry them"), origin: "mixed", glyphHtml: icon("w-landmark", "•", { size: 16 }) }),
+      hasHeritage && okText(t("Heritage")) && row({ kind: "advisor", id: "heritage", label: t("Heritage"), sub: t("Eras, dated events and the works that carry them"), origin: "mixed", glyphHtml: icon("w-landmark", "•", { size: 16 }) }),
       okText(t("History")) && row({ kind: "pedia", id: "History", label: t("History"), sub: t("Almanac page"), glyphHtml: icon("pedia", "•", { size: 16 }) }),
     ].filter(Boolean).join("");
     const events = h.events || [];
@@ -197,7 +233,8 @@ export function install(app) {
     if (kind === "state") app.selectState(+id, { fly: true });
     else if (kind === "city") app.selectCity(id, { fly: true });
     else if (kind === "timeline") app.timeTravel?.open?.();
-    else if (kind === "event") { app.setYear(+id); app.advisors?.open("heritage"); }
+    else if (kind === "event") { app.setYear(+id); openEvent(); }
+    else if (kind === "abroad") location.href = toOtherMap("state", String(id));
     else openRelated(kind, id);
   }
 
@@ -227,7 +264,7 @@ export function install(app) {
   });
 
   function open(area, focus = null) {
-    if (area && AREA_IDS.has(area)) st.area = area;
+    if (area && areaIds.has(area)) st.area = area;
     st.focus = focus;
     if (modal.hidden) restoreFocus = document.activeElement;
     modal.hidden = false;
@@ -255,7 +292,7 @@ export function install(app) {
     set(v) {
       if (!v) { close(false); return; }
       const [area, focus] = String(v).split(":");
-      if (!AREA_IDS.has(area)) return;
+      if (!areaIds.has(area)) return;
       open(area, focus && /^[a-z0-9_-]{1,40}$/.test(focus) ? focus : null);
     },
   });
@@ -269,17 +306,24 @@ export function install(app) {
     id: l.id, label: pick(l, "name"), sub: t("Lens"), keys: `${l.name} ${l.name_de || ""}`, icon: "layers", badge: L(l.origin), run: () => app.setLens(l.id) })));
   const feedAdvisors = () => search.register("advisor", (app.advisors?.list || []).map((a) => ({
     id: a.id, label: (isDe() && a.name_de) || a.name, sub: t("Advisor"), keys: `${a.name} ${a.name_de} ${a.role} ${a.role_de}`, icon: "g-people", badge: L(a.origin), run: () => app.advisors.open(a.id) })));
-  const feedRoles = () => search.register("role", (app.board?.roles?.length ? app.board.roles : boardFile()?.roles || []).map((r) => ({
+  // The Boardroom's roles: found where the Boardroom is installed (a view of the Europe map).
+  const feedRoles = () => search.register("role", !app.board ? [] : (app.board.roles?.length ? app.board.roles : boardFile()?.roles || []).map((r) => ({
     id: r.id, label: bi(r, "name"), sub: t("Boardroom"), keys: `${r.id} ${r.name_en} ${r.name_de}`, icon: "g-people", badge: L("mixed"), run: () => app.board.open(r.id) })));
   const PEDIA = ["About this map", "Yields", "Sites", "Brands", "Group companies", "Countries", "Terrain", "Lenses", "History", "Resources", "Wonders", "Rivals", "Sugar market", "Boardroom", "Sources"];
-  search.register("pedia", PEDIA.map((p) => ({ id: p, label: t(p), sub: t("Almanac"), keys: p, icon: "pedia", run: () => app.pedia.open(p) })));
+  search.register("pedia", (app.pedia?.pages?.() || PEDIA).map((p) => ({ id: p, label: t(p), sub: t("Almanac"), keys: p, icon: "pedia", run: () => app.pedia.open(p) })));
   const feedTopics = () => search.register("topic", topics().map((tp) => ({
     id: tp.id, label: bi(tp, "name"), sub: t("Theme"), keys: `${tp.name_en} ${tp.name_de} ${tp.question_en} ${tp.question_de}`, icon: "search", run: () => open("themes", tp.id) })));
   const feedLibrary = () => search.register("dataset", (libraryIndex()?.datasets || []).map((d) => ({
     id: d.id, label: bi(d, "title"), sub: t("Library"), keys: `${d.title_en} ${d.title_de}`, icon: "pedia", badge: L(d.origin), run: () => app.advisors?.open("library", { dataset: d.id }) })));
   const feedEvents = () => search.register("event", (app.data.history?.events || []).map((e) => ({
     id: `${e.year}-${e.title_en}`, label: bi(e, "title"), sub: `${t("Event")} · ${e.date || e.year}`, keys: `${e.year} ${e.title_en} ${e.title_de || ""}`, icon: "book",
-    run: () => { app.setYear(e.year); app.advisors?.open("heritage"); } })));
+    run: () => { app.setYear(e.year); openEvent(); } })));
+  // The Group's plants beyond this map (offmap.json): found here by plant, town and country; one opens on the other
+  // map, where it is drawn — the address names it by the key of a plant.
+  const feedAbroad = (d) => search.register("abroad", (Array.isArray(d) ? d : []).map((p) => ({
+    id: p.key, label: pick(p, "title"), sub: `${pick(p, "town")}, ${pick(p, "country")} · ${t("World map")}`,
+    keys: `${p.title_de || ""} ${p.town_de || ""} ${p.country_de || ""} ${p.key}`, iconHtml: kindIcon(p.kind, 16), badge: L("group"),
+    run: () => { location.href = toOtherMap("city", String(p.key)); } })));
   const feedRivals = (d) => search.register("rival", (d?.items || []).map((r) => ({
     id: r.key, label: r.name, sub: `${t("Rival")} · ${r.town || ""}, ${pick(r, "country")}`, keys: `${r.town || ""} ${r.company}`, icon: "k-sugar_factory", badge: L("external"),
     run: () => { app.ui.setMapToggle?.("rivals", true); if (Number.isFinite(r.x)) app.flyTo(r.x, r.y, Math.max(app.cam.scale, app.cam.fitScale * 4)); } })));
@@ -290,6 +334,7 @@ export function install(app) {
   feedEvents();
   relatedReady.then(() => { feedTopics(); feedLibrary(); feedRoles(); });
   app.on("extensions", () => { feedAdvisors(); feedRoles(); });
-  app.on("data", ({ name, data }) => { if (name === "rivals") feedRivals(data); if (name === "board") feedRoles(); });
-  if (app.data.rivals) feedRivals(app.data.rivals);
+  app.on("data", ({ name, data }) => { if (name === "rivals" && data?.items?.length) feedRivals(data); if (name === "offmap" && data?.length) feedAbroad(data); if (name === "board") feedRoles(); });
+  if (app.data.rivals?.items?.length) feedRivals(app.data.rivals);
+  if (app.data.offmap?.length) feedAbroad(app.data.offmap);
 }
