@@ -42,6 +42,8 @@ export function initPedia(data) {
   const body = document.getElementById("pedia-body");
     // The source's title in the interface language, escaped by the callers that print it (it is data).
   const srcName = (id) => pick(data.sources?.find((s) => s.id === id) || { title: id || "" }, "title");
+  // A lens's source is the id of a source record or a line of its own; the line has a German twin (pipeline/build/lenses.py, SOURCE_DE).
+  const lensSource = (l) => (data.sources?.some((s) => s.id === l.source) ? srcName(l.source) : pick(l, "source"));
   // Links of the Almanac: only http(s) addresses, null otherwise. (.pd-srcs lays numbered links out with a gap.)
   const link = (u, text) => { const s = safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${text}</a>` : esc(text); };
   let restoreFocus = null;
@@ -259,7 +261,7 @@ export function initPedia(data) {
           <h4>${esc(pick(l, "name"))}</h4><p>${esc(pick(l, "description"))}<br>
           <i class="le-ramp" style="background:linear-gradient(90deg, ${(l.ramp || []).map(esc).join(",")})"></i>
           <span class="muted">${esc(de() ? "Skala" : "Scale")}: ${esc(l.scale === "log" ? (de() ? "logarithmisch" : "logarithmic") : (de() ? "linear" : "linear"))}, ${nf(l.domain[0], 3)}–${nf(l.domain[1], 3)} ${esc(pick(l, "unit"))}${
-            l.higher_is === "good" ? (de() ? " · höher ist besser" : " · higher is better") : l.higher_is === "bad" ? (de() ? " · höher ist schlechter" : " · higher is worse") : ""}${l.source ? " · " + esc(srcName(l.source)) : ""}</span></p></div></div>`).join("")}`;
+            l.higher_is === "good" ? (de() ? " · höher ist besser" : " · higher is better") : l.higher_is === "bad" ? (de() ? " · höher ist schlechter" : " · higher is worse") : ""}${l.source ? " · " + esc(lensSource(l)) : ""}</span></p></div></div>`).join("")}`;
       }).join("")}`,
     History: () => {
       const h = data.history;

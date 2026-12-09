@@ -7,7 +7,7 @@
 // the German factories' EMAS environmental statements), the record on SBR and Stolbur for its Land (sourcing.json), and —
 // as a table of its own — the beet contract terms companies across Europe published (the Library's dataset).
 // The weighted score is a what-if: its weights are the reader's, its formula is printed, and it is never stored or linked.
-import { t, isDe, nf } from "../../../i18n.js";
+import { t, isDe, nf, pick } from "../../../i18n.js";
 import { esc, fin } from "../core/util.js";
 import { createTable } from "../core/table.js";
 import { seriesChart } from "../core/series.js";
@@ -28,6 +28,13 @@ const pc = (v, d = 1) => (fin(v) ? `${nf(v * 100, d)} %` : "–");
 const sgn = (v) => (fin(v) ? `${v >= 0 ? "+" : "−"}${nf(Math.abs(v), 1)} %` : "–");
 const km = (v) => (fin(v) ? `${nf(v)} km` : "–");
 const nm = (r) => (isDe() && r.name_de) || r.name;
+// A factory carries its country's name in both languages (sourcing.json: country, country_de); a region carries the country's ISO code
+// and a contract term its English name — both name the country through the map's states, which hold the name in both languages.
+const countryNamer = (states) => {
+  const byCode = new Map((states || []).map((s) => [s.abbr, s]));
+  const byName = new Map((states || []).map((s) => [s.name, s]));
+  return (r) => (isDe() && r.country_de) || pick(byCode.get(r.country) || byName.get(r.country) || {}, "name") || r.country || "";
+};
 // The figures published for a factory, by the metric names of the research file.
 const METRIC = { beet_area_ha: "Beet area", contracted_area_ha: "Contracted area", beet_yield_t_ha: "Beet yield", sugar_content_pct: "Sugar content",
   sugar_yield_t_ha: "Sugar yield", beets_processed_t: "Beets processed", beets_harvested_t: "Beets harvested", beets_received_t: "Beets received",
@@ -152,32 +159,45 @@ export async function mount(ctx) {
     { label: t("Beet yield, annual report"), value: tha(ref.beet_yield), sub: `${t("Group growers")} ${ref.fy || ""}`, color: "#c9a45c" },
     { label: t("Eurostat yield in Group catchments"), value: tha(modelYield), sub: t("model · area-weighted"), color: "#8fb4d8" },
   ]);
-  head.appendChild(lensRow(ctx, [["catchment", "Whose factory is nearest"], ["yield_vs_group", "Yield against the Group's"], ["disease_sbr", "SBR and Stolbur"], ["rival_distance", "Nearest rival factory"], ["beet_distance", "Nearest Group factory"], ["beet_yield", "Beet yield"]]));
+  head.appendChild(lensRow(ctx, [["catchment", t("Whose factory is nearest")], ["yield_vs_group", t("Yield against the Group average")], ["disease_sbr", t("SBR and Stolbur")], ["rival_distance", t("Nearest rival factory")], ["beet_distance", t("Nearest Group factory")], ["beet_yield", t("Beet yield")]]));
 
   // --- the Group's factories ---------------------------------------------------------------------------------------
   await loadInternal(app);
   const fBody = section(el, { origin: "mixed", title: t("The Group's factories and their catchments"), note: esc(t("Modelled beet area, yield and the country's sugar content in each catchment, and the rival companies within twice the radius. Click a factory to see its catchment on the map and what is published about it.")) });
   const detail = document.createElement("div");
   detail.className = "src-detail";
-  const vsRef = (f) => (fin(f.yield) && fin(ref.beet_yield) ? (f.yield / ref.beet_yield - 1) * 100 : null);
+  const co = countryNamer(app.data.states);
+  const place = (r) => (co(r) && co(r) !== nm(r) ? `${nm(r)}, ${co(r)}` : nm(r));  // a region that is a country ("Moldova") does not name it twice
+  const hasRef = fin(ref.beet_yield);
+  const refTxt = hasRef ? nf(ref.beet_yield, 1) : "";
+  const vsRef = (f) => (fin(f.yield) && hasRef ? (f.yield / ref.beet_yield - 1) * 100 : null);
+  // One sentence for a cell of the yield columns: what is compared with what, and how far apart the two lie.
+  const vsTip = (r) => { const v = vsRef(r); if (v == null) return t("No yield for this catchment");
+    return t(v >= 0 ? "The beet in {}'s catchment yields {} t/ha in the model — {} % more than the Group average of {} t/ha ({})."
+                    : "The beet in {}'s catchment yields {} t/ha in the model — {} % less than the Group average of {} t/ha ({}).",
+              [nm(r), n0(r.yield, 1), nf(Math.abs(v), 1), refTxt, ref.fy || ""]); };
   const fTable = createTable(fBody, {
     caption: t("The Group's factories and their modelled catchments"),
-    rows: group, sort: { key: "ha", dir: "desc" }, maxHeight: 300, rank: true,
+    rows: group, sort: { key: "ha", dir: "desc" }, maxHeight: 300,
+    // Four columns fit the panel (about 430 px): the rest, like the count of published figures, wait for a wider one (as the energy
+    // and rival columns always did) — a factory's detail lists what is published for it.
     columns: [
-      { key: "name", label: t("Factory"), align: "l", width: "minmax(0,1.5fr)", value: (r) => nm(r), text: (r) => `${nm(r)}, ${r.country || ""}` },
-      { key: "ha", label: t("Beet, ha (model)"), value: (r) => r.beet_ha, text: (r) => n0(r.beet_ha) },
-      { key: "yield", label: t("t/ha (model)"), value: (r) => r.yield, text: (r) => n0(r.yield, 1) },
-      { key: "vs", label: t("vs Group"), value: vsRef, text: (r) => sgn(vsRef(r)), tip: () => t("Against the Group's own yield of {} t/ha ({})", [ref.beet_yield, ref.fy]) },
-      { key: "pubha", label: t("Published ha"), value: (r) => r.published_area?.value, text: (r) => (r.published_area ? n0(r.published_area.value) : "–"), hideBelow: 440,
+      { key: "name", label: t("Factory"), align: "l", width: "minmax(0,1fr)", value: (r) => nm(r), text: place, tip: place },  // the tooltip holds the whole "name, country" where the cell is cut
+      { key: "ha", label: t("Beet, ha (model)"), width: "64px", hideBelow: 400, value: (r) => r.beet_ha, text: (r) => n0(r.beet_ha) },
+      // The catchment's yield and the Group's average side by side ("94.8 / 81"), so that the column says itself what it compares
+      { key: "yield", label: hasRef ? t("t/ha · factory / Group") : t("t/ha (model)"), width: "104px", value: (r) => r.yield, text: (r) => (hasRef ? `${n0(r.yield, 1)} / ${refTxt}` : n0(r.yield, 1)), tip: vsTip },
+      { key: "vs", label: t("Deviation"), width: "80px", hideBelow: 350, value: vsRef, text: (r) => sgn(vsRef(r)), tip: vsTip },  // from the Group average of the column before: the line under the table says it
+      { key: "pubha", label: t("Published ha"), value: (r) => r.published_area?.value, text: (r) => (r.published_area ? n0(r.published_area.value) : "–"), hideBelow: 560,
         tip: (r) => (r.published_area ? t("{} ({}): the model gives {} times this", [r.published_area.metric.replace(/_/g, " "), r.published_area.year, nf(r.model_ratio, 2)]) : t("No area published for this factory yet")) },
       { key: "mwh", label: `${emasYear || ""} · ${t("MWh/t")}`, value: (r) => r.emas?.years?.[emasYear]?.intensity, text: (r) => f2(r.emas?.years?.[emasYear]?.intensity), hideBelow: 560,
         tip: (r) => (r.emas ? t("EMAS environmental statement {}: {} MWh per tonne of products, {} renewable, {} t CO₂e per tonne", [emasYear, f2(r.emas.years[emasYear]?.intensity), pcPct(r.emas.years[emasYear]?.renewable_share), f2(r.emas.years[emasYear]?.co2e_per_t)]) : t("No environmental statement with energy figures for this factory")) },
-      { key: "rivals", label: t("Rivals near"), value: (r) => r.neighbours.length, text: (r) => String(r.neighbours.length), hideBelow: 470 },
-      { key: "pub", label: t("Published"), value: (r) => r.published.length, text: (r) => (r.published.length ? String(r.published.length) : "–"), hideBelow: 420 },
+      { key: "rivals", label: t("Rivals near"), value: (r) => r.neighbours.length, text: (r) => String(r.neighbours.length), hideBelow: 560 },
+      { key: "pub", label: t("Published"), value: (r) => r.published.length, text: (r) => (r.published.length ? String(r.published.length) : "–"), hideBelow: 560 },
     ],
     onHover: (r) => link.hover(r ? { cells: new Set(cellsOf.get(r.id) || []), dimOthers: true, color: "#ffd36a" } : null),
     onClick: (r) => showFactory(r),
   });
+  if (hasRef) fBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(t("Factory / Group: the beet yield in the factory's catchment (model, on Eurostat figures) beside the Group's average yield of all its growers, as the annual report states it ({} t/ha in {}). Deviation: how far the first lies above (+) or below (−) the second.", [refTxt, ref.fy || ""]))}</p>`);
   fBody.appendChild(detail);
   // The import slot: a CSV of the Group's own figures, loaded into this tab only (data/internal_example/README.md).
   const imp = document.createElement("div");
@@ -199,7 +219,7 @@ export async function mount(ctx) {
     app.flyTo(f.x, f.y, Math.max(app.cam.scale, app.cam.fitScale * 3));
     const pub = [...f.published].sort((a, b) => String(b.year).localeCompare(String(a.year)));
     const metric = (m) => t(METRIC[m] || m.replace(/_/g, " "));
-    detail.innerHTML = `<h4>${esc(nm(f))} <span class="src-co">${esc(f.country || "")}</span></h4>
+    detail.innerHTML = `<h4>${esc(nm(f))} <span class="src-co">${esc(co(f))}</span></h4>
       ${f.published_area ? `<p class="adv-note">${originBadge("group")} ${esc(t("Published: {} ha ({}); the model gives {} times this — read its figures for this factory with that in mind.", [n0(f.published_area.value), f.published_area.year, nf(f.model_ratio, 2)]))}</p>` : ""}
       <p class="adv-note">${MODEL()} ${esc(t("{} of beet in {} hexes, {} on average, sugar content {} (national); rivals within {} km: {}.", [ha(f.beet_ha), f.hexes, tha(f.yield), pc(f.sugar_content), S.catchment_km * 2, f.neighbours.join(", ") || t("none")]))}</p>
       ${pub.length ? `<table class="src-pub"><caption>${originBadge("group")} ${esc(t("Published for this factory"))}</caption><thead><tr><th>${esc(t("Year"))}</th><th>${esc(t("Figure"))}</th><th class="n">${esc(t("Value"))}</th><th>${esc(t("Source"))}</th></tr></thead><tbody>${pub.map((p) => {
@@ -280,7 +300,8 @@ export async function mount(ctx) {
     const rows = Object.entries(M.countries).map(([cc, d]) => {
       const years = d.years.filter((y) => d.crops.sugar_beet?.[y]?.margin != null).slice(-3);
       const mean = (crop) => { const v = years.map((y) => d.crops[crop]?.[y]?.margin).filter(fin); return v.length >= Math.min(2, years.length) && v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-      const r = { key: cc, cc, years: years.length ? `${years[0]}–${years.at(-1)}` : "", basis: [...new Set(years.map((y) => d.crops.sugar_beet[y].cost_basis))].join("; ") };
+      const bases = (field) => [...new Set(years.map((y) => d.crops.sugar_beet[y][field]))].join("; ");
+      const r = { key: cc, cc, years: years.length ? `${years[0]}–${years.at(-1)}` : "", basis: bases("cost_basis"), basis_de: bases("cost_basis_de") };
       for (const [c] of CROPS) r[c] = mean(c);
       const others = CROPS.slice(1).map(([c]) => r[c]).filter(fin);
       r.lead = fin(r.sugar_beet) && others.length ? r.sugar_beet - Math.max(...others) : null;
@@ -290,7 +311,7 @@ export async function mount(ctx) {
     createTable(mBody, {
       caption: t("Gross margin per hectare by country and crop"), rows, sort: { key: "lead", dir: "asc" }, maxHeight: 320,
       columns: [
-        { key: "cc", label: t("Country"), align: "l", width: "minmax(0,.8fr)", value: (r) => r.cc, text: (r) => `${r.cc} ${r.years}`, tip: (r) => `${t("Costs")}: ${r.basis}` },
+        { key: "cc", label: t("Country"), align: "l", width: "minmax(0,.8fr)", value: (r) => r.cc, text: (r) => `${r.cc} ${r.years}`, tip: (r) => `${t("Costs")}: ${isDe() && r.basis_de ? r.basis_de : r.basis}` },
         ...CROPS.map(([c, l]) => ({ key: c, label: `${t(l)}, €/ha`, value: (r) => r[c], text: (r) => eur(r[c]) })),
         { key: "lead", label: t("Beet's lead"), value: (r) => r.lead, text: (r) => (fin(r.lead) ? `${r.lead >= 0 ? "+" : "−"}${nf(Math.abs(Math.round(r.lead)))}` : "–"), tip: () => t("Beet's margin minus the best of the other three crops") },
       ],
@@ -311,7 +332,7 @@ export async function mount(ctx) {
       caption: t("Beet contract terms in euros per tonne"), rows, sort: { key: "year", dir: "desc" }, maxHeight: 320, search: t("Filter terms"), searchText: (r) => `${r.company} ${r.country} ${r.term} ${r.detail}`,
       columns: [
         { key: "year", label: t("Year"), width: "54px", value: (r) => String(r.year).padStart(6, "0"), text: (r) => String(r.year) },
-        { key: "company", label: t("Company"), align: "l", width: "minmax(0,1.1fr)", value: (r) => r.company, text: (r) => `${r.company}, ${r.country}`, tip: (r) => r.detail || "" },
+        { key: "company", label: t("Company"), align: "l", width: "minmax(0,1.1fr)", value: (r) => r.company, text: (r) => `${r.company}, ${co(r)}`, tip: (r) => r.detail || "" },
         { key: "term", label: t("Term"), align: "l", width: "minmax(0,1.5fr)", value: (r) => r.term, text: (r) => termName(r.term) },
         { key: "price", label: t("As published"), align: "l", width: "minmax(0,1.2fr)", value: (r) => r.price, text: (r) => String(r.price) },
         { key: "unit", label: t("Basis"), align: "l", width: "minmax(0,1.2fr)", value: (r) => r.unit, text: (r) => String(r.unit), hideBelow: 520 },
@@ -327,7 +348,7 @@ export async function mount(ctx) {
   const quick = (title, note, rows, sub) => {
     const body = section(el, { origin: "mixed", title, note: esc(note) });
     body.innerHTML = rows.length ? `<div class="src-quick">${rows.slice(0, 8).map((r) => `<button type="button" class="src-q" data-reg="${esc(r.id)}">
-      <b>${esc(nm(r))}</b> <span>${esc(r.country || "")}</span><span class="v">${esc(tha(r.yield))} · ${esc(ha(r.beet_ha))}</span><span class="s">${esc(sub(r))}</span></button>`).join("")}</div>` : `<p class="adv-empty">${esc(t("No region fits."))}</p>`;
+      <b>${esc(nm(r))}</b>${co(r) && co(r) !== nm(r) ? ` <span>${esc(co(r))}</span>` : ""}<span class="v">${esc(tha(r.yield))} · ${esc(ha(r.beet_ha))}</span><span class="s">${esc(sub(r))}</span></button>`).join("")}</div>` : `<p class="adv-empty">${esc(t("No region fits."))}</p>`;
     body.addEventListener("pointerover", (e) => { const b = e.target.closest("[data-reg]"); link.hover(b ? regionHi(b.dataset.reg) : null); });
     body.addEventListener("pointerleave", () => link.hover(null));
     body.addEventListener("click", (e) => { const b = e.target.closest("[data-reg]"); if (b) focusRegion(b.dataset.reg); });
@@ -340,9 +361,9 @@ export async function mount(ctx) {
     link.base(regionHi(id));
     app.flyTo(r.x, r.y, Math.max(app.cam.scale, app.cam.fitScale * 2.5));
   }
-  quick(t("Below the Group's yield, inside its catchments"), t("Regions where at least half the beet lies in Group catchments and Eurostat's yield is below the Group's own {} t/ha ({}), lowest first.", [ref.beet_yield, ref.fy]),
-    below, (r) => `${t("Group share")} ${pc(r.share_group, 0)} · ${sgn((r.yield / ref.beet_yield - 1) * 100)}`);
-  quick(t("Above the Group's yield, where the Group is not"), t("Regions with at least 5,000 ha of beet, under a fifth of it in Group catchments, and a yield above the Group's own: by harvest, largest first. Rival-held beet is contracted to someone else."),
+  quick(t("Below the Group average, inside its catchments"), t("Regions where at least half the beet lies in Group catchments and Eurostat's yield is below the Group average of {} t/ha ({}), lowest first.", [ref.beet_yield, ref.fy]),
+    below, (r) => `${t("Group share")} ${pc(r.share_group, 0)} · ${sgn((r.yield / ref.beet_yield - 1) * 100)} ${t("against the Group average")}`);
+  quick(t("Above the Group average, where the Group is not"), t("Regions with at least 5,000 ha of beet, under a fifth of it in Group catchments, and a yield above the Group average: by harvest, largest first. Rival-held beet is contracted to someone else."),
     above, (r) => `${t("rival")} ${pc(r.share_rival, 0)} · ${t("none")} ${pc(r.share_none, 0)} · ${km(r.km_group)} ${t("to a Group factory")}`);
 
   // --- the what-if score ---------------------------------------------------------------------------------------------
@@ -380,9 +401,9 @@ export async function mount(ctx) {
   }
   const sTable = createTable(wBody.querySelector(".src-table"), {
     caption: t("Regions ranked by the what-if score"), rows: [], sort: { key: "score", dir: "desc" }, maxHeight: 340, rank: true,
-    search: t("Filter regions"), searchText: (r) => `${r.name} ${r.name_de} ${r.country}`,
+    search: t("Filter regions"), searchText: (r) => `${r.name} ${r.name_de} ${r.country} ${co(r)}`,
     columns: [
-      { key: "name", label: t("Region"), align: "l", width: "minmax(0,1.5fr)", value: (r) => nm(r), text: (r) => `${nm(r)}, ${r.country || ""}` },
+      { key: "name", label: t("Region"), align: "l", width: "minmax(0,1.5fr)", value: (r) => nm(r), text: place },
       { key: "score", label: t("Score"), value: (r) => r.score, text: (r) => (fin(r.score) ? nf(r.score, 0) : "–"), tip: () => t("What-if: your weights, not a finding") },
       { key: "ha", label: t("Beet, ha"), value: (r) => r.beet_ha, text: (r) => n0(r.beet_ha) },
       { key: "yield", label: t("t/ha"), value: (r) => r.yield, text: (r) => n0(r.yield, 1) },

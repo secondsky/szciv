@@ -241,7 +241,8 @@ function catchmentHtml(city, S, app) {
   const pub = PUB.filter(([m]) => latest[m]).map(([m, label]) => row("k-sugar_beet", label, `${num(latest[m].value, latest[m].value % 1 ? 1 : 0)} ${esc(latest[m].unit)}`, `${latest[m].year}${latest[m].confidence !== "verified" ? ` · ${t(latest[m].confidence)}` : ""}`)).join("");
   return `<h4 class="sv-catch-h">${esc(t("Beet catchment"))} ${originBadge("mixed")} <span class="src-model">${esc(t("model"))}</span></h4>
     ${row("y-food", "Beet nearest to this factory", `${num(f.beet_ha)} ha`, t("within {} km, no other factory nearer · Eurostat {}", [S.catchment_km, f.year || ""]))}
-    ${f.yield != null ? row("y-food", "Yield in the catchment", `${num(f.yield, 1)} t/ha`, vs != null ? t("{} against the Group's {} t/ha ({})", [`${vs >= 0 ? "+" : "−"}${num(Math.abs(vs), 1)} %`, ref.beet_yield, ref.fy]) : "") : ""}
+    ${f.yield != null ? row("y-food", ref.beet_yield ? "Yield in the catchment / Group average" : "Yield in the catchment", `${num(f.yield, 1)}${ref.beet_yield ? ` / ${num(ref.beet_yield, 1)}` : ""} t/ha`,  // both yields side by side: the catchment's (model) and the Group's average of all its growers
+      vs != null ? t("{} against the Group average ({})", [`${vs >= 0 ? "+" : "−"}${num(Math.abs(vs), 1)} %`, ref.fy]) : "") : ""}
     ${f.neighbours?.length ? row("k-sugar_factory", "Rivals within reach", String(f.neighbours.length), f.neighbours.join(", ")) : ""}
     ${qualityHtml(f.quality)}
     ${pub ? `<h4 class="sv-catch-h">${esc(t("Published for this factory"))} ${originBadge("group")}</h4>${pub}` : ""}

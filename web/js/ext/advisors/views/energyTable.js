@@ -50,10 +50,10 @@ export async function mountEnergy(ctx) {
       { key: "name", label: t("Factory"), align: "l", width: "minmax(0,1fr)", value: (r) => nm(r), text: (r) => `${short(r)}${whole(r) ? " †" : ""}`,
         tip: (r) => [whole(r) ? (isDe() ? r.site_note_de : r.site_note_en) : "", t("{}: {} GWh of energy", [y, gwh(r.d.energy_mwh)]),
           ...E.years.filter((yy) => yy !== +y).map((yy) => t("{}: {} MWh per tonne of products", [yy, f2(r.years[String(yy)]?.intensity)]))].filter(Boolean).join(" · ") },
-      { key: "owner", label: t("Company"), align: "l", width: "78px", value: (r) => r.owner, text: (r) => (r.owner === "group" ? "Südzucker" : "Nordzucker") },
+      { key: "owner", label: t("Company"), short: isDe() ? "Unter&shy;nehmen" : null, align: "l", width: "78px", value: (r) => r.owner, text: (r) => (r.owner === "group" ? "Südzucker" : "Nordzucker") },  // "Unternehmen" is a hair wider than its column in German: it breaks with a hyphen
       ...E.years.map((yy, k) => ({ key: `y${yy}`, label: `${yy} · ${t("MWh/t")}`, width: "58px", value: (r) => r.years[String(yy)]?.intensity, text: (r) => f2(r.years[String(yy)]?.intensity),
         hideBelow: [560, 430][k] })),  // the earlier years give way on a narrow dock or a phone; they stay in the name's tip
-      { key: "vs", label: t("vs average"), width: "62px", value: (r) => r.vs, text: (r) => sgn(r.vs), tip: () => t("{} against the average Nordzucker prints for its sites ({})", [y, f2(nz.intensity)]) },
+      { key: "vs", label: t("vs average"), width: "82px", value: (r) => r.vs, text: (r) => sgn(r.vs), tip: () => t("{} against the average Nordzucker prints for its sites ({})", [y, f2(nz.intensity)]) },  // wide enough for "Abweichung vom Mittel" on two lines
       { key: "renew", label: t("Renewable"), value: (r) => r.d.renewable_share, text: (r) => pc(r.d.renewable_share), hideBelow: 560 },
       { key: "co2", label: t("t CO₂e/t"), value: (r) => r.d.co2e_per_t, text: (r) => f2(r.d.co2e_per_t), hideBelow: 480 },
     ],

@@ -252,7 +252,7 @@ export function initLensDock(opts) {
   function sourceLine(lens) {
     const src = sources.find((s) => s.id === lens.source);
     const title = pick(src, "title");
-    const name = src ? src.publisher && title.length > 44 ? src.publisher : title : lens.source;
+    const name = src ? src.publisher && title.length > 44 ? src.publisher : title : pick(lens, "source");  // a line of the lens's own has a German twin
     // The file's vintage (the retrieval of the data set) belongs to the published lens; a copy of one harvest year
     // is dated by the year in the legend's title.
     const vintage = isYearCopy(lens) ? "" : src?.vintage || pick(lens, "vintage") || "";

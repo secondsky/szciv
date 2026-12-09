@@ -64,7 +64,7 @@ export async function mount(ctx) {
     list.innerHTML = rows.length ? rows.map((it, k) => {
       const [label, color] = KIND[it.kind];
       const r = rules.get(it.rule);
-      const src = it.sources.map((s) => { const u = safeUrl(s); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./, ""))}</a>` : esc(s); }).join(", ");
+      const src = it.sources.map((s) => { const u = safeUrl(s); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./, ""))}</a>` : esc(t(s)); }).join(", ");  // a named source (not an address) in the interface language
       return `<article class="wl-item" data-i="${k}" style="--wl:${color}" tabindex="0">
         <div class="wl-head"><span class="wl-kind">${esc(t(label))}</span><span class="wl-sev" aria-label="${esc(t("severity {} of 3", [it.severity]))}">${"●".repeat(it.severity)}${"○".repeat(3 - it.severity)}</span>
           <span class="src-model">${esc(t(BASIS[it.basis] || it.basis))}</span><span class="wl-area">${esc(bi(W.areas[it.area], "name"))}</span></div>

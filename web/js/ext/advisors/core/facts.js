@@ -64,6 +64,6 @@ export function photosHtml(ds, siteId, max = 6) {
   const rows = ds.rows.filter((r) => r[si] === siteId && r[im]).slice(0, max);
   if (!rows.length) return "";
   return `<h4 class="cv-h4">${esc(t("Photographs"))}</h4><div class="photos">${rows.map((r) => `<figure class="photo">
-      <a href="${esc(r[cu] || r[im])}" target="_blank" rel="noopener"><img src="${esc(r[im])}" alt="${esc(r[su] ? `${r[ti]} (${r[su]})` : r[ti] || "")}" loading="lazy"></a>
+      <a href="${esc(r[cu] || r[im])}" target="_blank" rel="noopener"><img src="${esc(r[im])}" alt="${esc(r[ti] || "")}${r[su] === "plant" ? ` (${esc(t("plant"))})` : ""}" loading="lazy"></a>
       <figcaption>${esc([r[au], r[li], r[yr]].filter(Boolean).join(" · "))}</figcaption></figure>`).join("")}</div>`;
 }
